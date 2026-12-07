@@ -1,5 +1,7 @@
 .env
 CLAUDE.md
+PROGRESS.md
+DECISIONS.md
 __pycache__/
 *.pyc
 .venv/
