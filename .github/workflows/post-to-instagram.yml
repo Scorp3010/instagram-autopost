@@ -1,0 +1,54 @@
+name: Post to Instagram
+
+on:
+  # Run by hand from the Actions tab
+  workflow_dispatch:
+    inputs:
+      image_path:
+        description: "JPEG path in this repo (leave empty to post the next image in images/queue/)"
+        required: false
+      caption:
+        description: "Caption (leave empty to use the image's .txt file)"
+        required: false
+  # Run automatically. Cron is in UTC: "30 4 * * *" = 10:00 AM IST every day.
+  schedule:
+    - cron: "30 4 * * *"
+
+permissions:
+  contents: write   # lets the job move posted images to images/posted/ and push that change
+
+concurrency: instagram-post   # never run two posts at the same time
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Post image
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IMAGE_PATH: ${{ inputs.image_path }}
+          CAPTION: ${{ inputs.caption }}
+        run: |
+          if [ -n "$IMAGE_PATH" ]; then
+            python post_to_instagram.py --image-path "$IMAGE_PATH" --caption "$CAPTION"
+          else
+            python post_to_instagram.py --from-queue
+          fi
+
+      - name: Record posted image
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A images
+          git diff --cached --quiet || (git commit -m "Posted to Instagram [skip ci]" && git push)
